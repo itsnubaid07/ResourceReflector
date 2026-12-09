@@ -1,174 +1,446 @@
-// 1. OPEN DATABASE
-let db;
+// 1. OPEN LOCAL DATABASE
+let db = null;
+let currentType = 'note';
+let typeFilter = 'all';
+let chipFilter = '';
+let attachedFile = null;
+
+const $ = (id) => document.getElementById(id);
+
 const req = indexedDB.open("ReflectorDB", 1);
+
+req.onupgradeneeded = (e) => {
+  db = e.target.result;
+  if (!db.objectStoreNames.contains("links")) {
+    db.createObjectStore("links", { keyPath: "id", autoIncrement: true });
+  }
+};
 
 req.onsuccess = (e) => {
   db = e.target.result;
   showCards();
 };
 
-req.onupgradeneeded = (e) => {
-  db = e.target.result;
-  db.createObjectStore("links", { keyPath: "id", autoIncrement: true });
-};
+// 2. LIGHT / DARK MODE TOGGLE
+const savedTheme = localStorage.getItem("rr_theme") || "light";
+document.documentElement.setAttribute("data-theme", savedTheme);
 
-// 2. DOM ELEMENT SELECTORS
-const form = document.getElementById('resourceForm');
-const list = document.getElementById('resourceList');
-const titleBox = document.getElementById('title');
-const contentBox = document.getElementById('content');
-const typeBox = document.getElementById('type');
-const tagsBox = document.getElementById('tags');
-const searchBox = document.getElementById('search');
-
-// 3. ALTERNATE VISIBILITY FOR FILE INPUT
-typeBox.addEventListener('change', () => {
-  const fileInput = document.getElementById('fileInput');
-  if (typeBox.value === 'file') {
-    contentBox.classList.add('hidden');
-    fileInput.classList.remove('hidden');
-    contentBox.required = false;
-  } else {
-    contentBox.classList.remove('hidden');
-    fileInput.classList.add('hidden');
-    contentBox.required = true;
-    contentBox.placeholder = typeBox.value === 'link' ? "Paste URL..." : "Type note...";
-  }
+$("themeToggleBtn").addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("rr_theme", next);
 });
 
-// 4. SMART CLIPBOARD PARSER FOR LINKHARVEST.PY
-titleBox.addEventListener('paste', (e) => {
-  const text = (e.clipboardData || window.clipboardData).getData('text');
-  
-  if (text.includes('Title:') && text.includes('URL:') && text.includes('Summary:')) {
-    e.preventDefault();
-    
-    const lines = text.split('\n');
-    let t = "", u = "", s = "";
+// 3. SAVED STREAM DRAWER OPEN / CLOSE
+function toggleDrawer(open) {
+  $("streamDrawer").classList.toggle("open", open);
+  $("drawerBackdrop").classList.toggle("hidden", !open);
+}
 
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i].startsWith('Title:')) t = lines[i].replace('Title:', '').trim();
-      if (lines[i].startsWith('URL:')) u = lines[i].replace('URL:', '').trim();
-      if (lines[i].startsWith('Summary:')) s = lines[i].replace('Summary:', '').trim();
-    }
-
-    titleBox.value = t;
-    typeBox.value = 'link';
-    contentBox.classList.remove('hidden');
-    document.getElementById('fileInput').classList.add('hidden');
-    
-    contentBox.value = u + "\n\n[Summary: " + s + "]";
-    tagsBox.value = "harvested, link";
-  }
+$("openStreamBtn").addEventListener("click", () => toggleDrawer(true));
+$("closeStreamBtn").addEventListener("click", () => toggleDrawer(false));
+$("drawerBackdrop").addEventListener("click", () => toggleDrawer(false));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") toggleDrawer(false);
 });
 
-// 5. SHOW CARDS ON SCREEN
-function showCards(searchQuery = '') {
-  if (!db) return;
-  list.innerHTML = '';
+// 4. STRIP TRACKING JUNK & GUESS CLEAN TITLE FROM URL
+function cleanUrl(raw) {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
 
-  db.transaction(["links"], "readonly").objectStore("links").getAll().onsuccess = (e) => {
-    const items = e.target.result;
-    
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const safeTitle = item.title || "Untitled";
-      const safeType = (item.type || "NOTE").toUpperCase();
-      
-      if (searchQuery && !safeTitle.toLowerCase().includes(searchQuery.toLowerCase())) continue;
-
-      const card = document.createElement('div');
-      card.className = 'resource-card';
-
-      card.innerHTML = `
-        <div style="font-weight:bold;">${safeTitle} [${safeType}]</div>
-        <div class="resource-content">${item.content || ""}</div>
-        <div class="resource-footer-row">
-          <div>Tags: ${item.tags || "none"}</div>
-          <button class="delete-btn" onclick="deleteItem(${item.id})">Delete</button>
-        </div>
-      `;
-
-      list.appendChild(card);
+    const junk = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid", "gclid", "ref", "si", "igsh"];
+    for (const k of [...u.searchParams.keys()]) {
+      if (junk.includes(k.toLowerCase()) || k.toLowerCase().startsWith("utm_")) {
+        u.searchParams.delete(k);
+      }
     }
+
+    const parts = u.pathname.split("/").filter(Boolean);
+    const slug = parts.length ? decodeURIComponent(parts[parts.length - 1]).replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ") : "";
+    const host = u.hostname.replace(/^www\./, "");
+    const title = slug ? `${slug[0].toUpperCase() + slug.slice(1)} — ${host}` : host;
+
+    return { url: u.toString(), title };
+  } catch {
+    return null;
+  }
+}
+
+// 5. AUTO-DETECT LINK, NOTE, FILE, OR SKETCH
+function setFormat(type) {
+  currentType = type;
+  document.querySelectorAll(".format-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.type === type);
+  });
+
+  const isSketch = type === "sketch";
+  $("unifiedInput").classList.toggle("hidden", isSketch);
+  $("sketchBox").classList.toggle("hidden", !isSketch);
+}
+
+$("unifiedInput").addEventListener("input", () => {
+  if (attachedFile) return setFormat("file");
+  const txt = $("unifiedInput").value.trim();
+  const isHarvest = txt.includes("Title:") && txt.includes("URL:");
+  const isLink = !txt.includes("\n") && cleanUrl(txt);
+  setFormat(isHarvest || isLink ? "link" : "note");
+});
+
+// 6. SKETCH / BOARD PAD (TOUCH, PEN & MOUSE)
+const board = $("sketchCanvas");
+const ctx = board.getContext("2d");
+let drawing = false;
+let penColor = "#005a36";
+let strokes = [];
+let activeStroke = null;
+
+function wipeBoard() {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, board.width, board.height);
+}
+wipeBoard();
+
+function redrawBoard() {
+  wipeBoard();
+  for (const s of strokes) {
+    if (!s.pts.length) continue;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(s.pts[0].x, s.pts[0].y);
+    for (let i = 1; i < s.pts.length; i++) {
+      ctx.lineTo(s.pts[i].x, s.pts[i].y);
+    }
+    ctx.stroke();
+  }
+}
+
+function getPos(e) {
+  const r = board.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * (board.width / r.width),
+    y: (e.clientY - r.top) * (board.height / r.height)
   };
 }
 
-// 6. DELETE ITEM
-function deleteItem(id) {
-  db.transaction(["links"], "readwrite").objectStore("links").delete(id).onsuccess = () => {
-    showCards(searchBox.value);
-  };
-}
-
-// 7. SUBMIT AND SAVE
-form.addEventListener('submit', (e) => {
-  e.preventDefault();
-  
-  let contentValue = contentBox.value;
-  
-   if (typeBox.value === 'file') {
-    const fileFiles = document.getElementById('fileInput').files;
-    contentValue = (fileFiles && fileFiles.length > 0) ? "Attached File: " + fileFiles[0].name : "No file attached";
-  }
-
-  const newRecord = {
-    title: titleBox.value.trim(),
-    type: typeBox.value || "note",
-    content: contentValue,
-    tags: tagsBox.value.trim()
-  };
-
-  db.transaction(["links"], "readwrite").objectStore("links").add(newRecord).onsuccess = () => {
-    form.reset();
-    contentBox.classList.remove('hidden');
-    document.getElementById('fileInput').classList.add('hidden');
-    showCards(searchBox.value);
-  };
+board.addEventListener("pointerdown", (e) => {
+  drawing = true;
+  board.setPointerCapture(e.pointerId);
+  const width = e.pointerType === "pen" ? 1.8 : 2.4;
+  activeStroke = { color: penColor, width, pts: [getPos(e)] };
 });
 
-// 8. LIVE SEARCH
-searchBox.addEventListener('input', (e) => {
-  showCards(e.target.value);
+board.addEventListener("pointermove", (e) => {
+  if (!drawing || !activeStroke) return;
+  const pt = getPos(e);
+  const prev = activeStroke.pts[activeStroke.pts.length - 1];
+
+  ctx.strokeStyle = activeStroke.color;
+  ctx.lineWidth = activeStroke.width;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(prev.x, prev.y);
+  ctx.lineTo(pt.x, pt.y);
+  ctx.stroke();
+
+  activeStroke.pts.push(pt);
 });
 
-// 9. EXTRA: RAW BACKUP EXPORT
-document.getElementById('exportBtn').addEventListener('click', () => {
-  if (!db) return;
-  db.transaction(["links"], "readonly").objectStore("links").getAll().onsuccess = (e) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(e.target.result, null, 2)], {type: "application/json"}));
-    a.download = "reflector_backup.json";
-    a.click();
-  };
+board.addEventListener("pointerup", () => {
+  if (!drawing) return;
+  drawing = false;
+  if (activeStroke && activeStroke.pts.length) strokes.push(activeStroke);
+  activeStroke = null;
 });
 
-// 10. EXTRA: RAW BACKUP IMPORT
-document.getElementById('importFile').addEventListener('change', (e) => {
-  const files = e.target.files;
-  if (!files || files.length === 0) return;
+$("sketchModeBtn").addEventListener("click", () => {
+  setFormat(currentType === "sketch" ? "note" : "sketch");
+});
+
+document.querySelectorAll(".pen-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    penColor = btn.dataset.color;
+    document.querySelectorAll(".pen-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  });
+});
+
+$("undoSketchBtn").addEventListener("click", () => {
+  strokes.pop();
+  redrawBoard();
+});
+
+$("clearSketchBtn").addEventListener("click", () => {
+  strokes = [];
+  wipeBoard();
+});
+
+// 7. ATTACH FILE + INSTANT IMAGE PREVIEW
+$("attachFileBtn").addEventListener("click", () => $("fileInput").click());
+
+function loadFile(file) {
+  if (!file) return;
+  const size = file.size >= 1048576
+    ? (file.size / 1048576).toFixed(1) + " MB"
+    : Math.max(1, Math.round(file.size / 1024)) + " KB";
 
   const reader = new FileReader();
-  reader.onload = (event) => {
-    try {
-      const records = JSON.parse(event.target.result);
-      const tx = db.transaction(["links"], "readwrite");
-      const store = tx.objectStore("links");
-      
-      for (let i = 0; i < records.length; i++) {
-        let item = records[i];
-        if (item.id) delete item.id;
-        store.add(item);
-      }
-      
-      tx.oncomplete = () => {
-        showCards(searchBox.value);
-        e.target.value = '';
-      };
-    } catch (err) {
-      console.error("JSON parsing fault hit.");
+  reader.onload = (e) => {
+    attachedFile = { name: file.name, size, mime: file.type || "", dataUrl: e.target.result };
+    const thumb = attachedFile.mime.startsWith("image/")
+      ? `<img src="${attachedFile.dataUrl}" alt="preview" style="max-height:38px; vertical-align:middle; margin-right:8px; border:1px solid var(--line);">`
+      : "📁 ";
+
+    $("attachedFileName").innerHTML = `${thumb}${escapeHTML(file.name)} [${size}]`;
+    $("fileAttachmentBar").classList.remove("hidden");
+    setFormat("file");
+  };
+  reader.readAsDataURL(file);
+}
+
+$("fileInput").addEventListener("change", (e) => loadFile(e.target.files[0]));
+
+$("removeFileBtn").addEventListener("click", () => {
+  attachedFile = null;
+  $("fileInput").value = "";
+  $("fileAttachmentBar").classList.add("hidden");
+  $("unifiedInput").dispatchEvent(new Event("input"));
+});
+
+const dropZone = $("dropZone");
+dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("drag-over");
+  if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+});
+
+// 8. EXTRACT #TAGS AND [[WIKILINKS]]
+function getMentions(text) {
+  const tags = text.match(/#[a-zA-Z0-9_-]+/g) || [];
+  const links = text.match(/\[\[([^\]]+)\]\]/g) || [];
+  return [...new Set([...tags, ...links])];
+}
+
+// 9. SAVE TO INDEXEDDB
+$("resourceForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!db) return;
+
+  const raw = $("unifiedInput").value.trim();
+  if (currentType !== "sketch" && !raw && !attachedFile) return;
+  if (currentType === "sketch" && strokes.length === 0) return;
+
+  let mentions = getMentions(raw);
+  const record = { title: "Untitled", type: currentType, content: raw, tags: "" };
+
+  if (currentType === "sketch") {
+    const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    record.type = "file";
+    record.title = `Sketch (${stamp})`;
+    record.content = "Attached File: sketch.png";
+    record.fileData = {
+      name: `sketch-${Date.now()}.png`,
+      size: "PNG",
+      mime: "image/png",
+      dataUrl: board.toDataURL("image/png")
+    };
+    if (!mentions.length) mentions = ["#sketch"];
+  } else if (attachedFile) {
+    record.type = "file";
+    record.title = `${attachedFile.name} [${attachedFile.size}]`;
+    record.content = raw || `Attached File: ${attachedFile.name}`;
+    record.fileData = attachedFile;
+  } else if (raw.includes("Title:") && raw.includes("URL:") && raw.includes("Summary:")) {
+    let u = "", s = "";
+    for (const line of raw.split("\n")) {
+      if (line.startsWith("Title:")) record.title = line.replace("Title:", "").trim();
+      if (line.startsWith("URL:")) u = line.replace("URL:", "").trim();
+      if (line.startsWith("Summary:")) s = line.replace("Summary:", "").trim();
+    }
+    record.type = "link";
+    record.content = u + "\n\n[Summary: " + s + "]";
+    if (!mentions.length) mentions = ["#harvested", "#link"];
+  } else {
+    const linkData = !raw.includes("\n") ? cleanUrl(raw) : null;
+    if (linkData) {
+      record.type = "link";
+      record.title = linkData.title;
+      record.content = linkData.url;
+    } else {
+      record.type = "note";
+      const firstLine = raw.split("\n")[0].trim();
+      record.title = firstLine.length > 55 ? firstLine.slice(0, 55) + "..." : firstLine;
+    }
+  }
+
+  record.tags = mentions.join(", ");
+
+  const tx = db.transaction(["links"], "readwrite");
+  tx.objectStore("links").add(record);
+  tx.oncomplete = () => {
+    $("resourceForm").reset();
+    attachedFile = null;
+    strokes = [];
+    wipeBoard();
+    $("fileAttachmentBar").classList.add("hidden");
+    setFormat("note");
+    showCards();
+  };
+});
+
+$("unifiedInput").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    $("resourceForm").requestSubmit();
+  }
+});
+
+// 10. SHOW CARDS & UPDATE COUNTS
+function showCards() {
+  if (!db) return;
+  const query = $("search").value.trim().toLowerCase();
+
+  db.transaction(["links"], "readonly").objectStore("links").getAll().onsuccess = (e) => {
+    const items = e.target.result.reverse();
+
+    $("headerSavedCount").textContent = items.length;
+    $("footerSavedCount").textContent = items.length;
+    $("resourceList").innerHTML = "";
+
+    for (const item of items) {
+      const type = (item.type || "note").toLowerCase();
+      const title = item.title || "Untitled";
+      const content = item.content || "";
+      const tags = item.tags || "";
+
+      if (typeFilter !== "all" && type !== typeFilter) continue;
+      if (chipFilter && !tags.includes(chipFilter) && !content.includes(chipFilter)) continue;
+      if (query && !`${title} ${content} ${tags}`.toLowerCase().includes(query)) continue;
+
+      const label = type === "link" ? "Link" : type === "file" ? "File" : "Note";
+      const chips = tags ? tags.split(",").map((t) => t.trim()).filter(Boolean) : [];
+
+      const card = document.createElement("div");
+      card.className = "resource-card";
+      card.innerHTML = `
+        <div class="card-meta-row">
+          <span>${label}</span>
+          <button type="button" class="delete-btn">Delete</button>
+        </div>
+        <h3>${escapeHTML(title)}</h3>
+        <div class="resource-content">${renderBody(item, type)}</div>
+        ${chips.length ? `<div class="resource-tags">${chips.map((c) => `<button type="button" class="tag-badge" data-chip="${escapeHTML(c)}">${escapeHTML(c)}</button>`).join("")}</div>` : ""}
+      `;
+
+      card.querySelector(".delete-btn").addEventListener("click", () => deleteItem(item.id));
+
+      card.querySelectorAll(".tag-badge").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          chipFilter = btn.dataset.chip;
+          $("activeChipText").textContent = chipFilter;
+          $("activeChipBanner").classList.remove("hidden");
+          showCards();
+        });
+      });
+
+      $("resourceList").appendChild(card);
     }
   };
-  reader.readAsText(files[0]);
+}
 
+function escapeHTML(str) {
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(str).replace(/[&<>"']/g, (m) => map[m]);
+}
+
+function renderBody(item, type) {
+  const safe = escapeHTML(item.content || "");
+
+  if (type === "link" && safe.startsWith("http")) {
+    const url = safe.split("\n")[0];
+    return `<a href="${url}" target="_blank" rel="noopener">${url}</a>` + safe.slice(url.length);
+  }
+
+  if (type === "file" && item.fileData && item.fileData.dataUrl) {
+    const f = item.fileData;
+    const imgPreview = f.mime.startsWith("image/")
+      ? `<img src="${f.dataUrl}" alt="${escapeHTML(f.name)}" style="max-width:100%; margin-top:6px; border:1px solid var(--line);">`
+      : "";
+    const caption = !safe.startsWith("Attached File:") ? `<div style="margin-bottom:6px;">${safe}</div>` : "";
+    return `${caption}<a href="${f.dataUrl}" download="${escapeHTML(f.name)}">⬇ Download ${escapeHTML(f.name)}</a>${imgPreview}`;
+  }
+
+  return safe;
+}
+
+function deleteItem(id) {
+  const tx = db.transaction(["links"], "readwrite");
+  tx.objectStore("links").delete(id);
+  tx.oncomplete = () => showCards();
+}
+
+// 11. FILTER PILLS & SEARCH
+document.querySelectorAll(".filter-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    typeFilter = btn.dataset.filter;
+    document.querySelectorAll(".filter-pill").forEach((b) => b.classList.toggle("active", b === btn));
+    showCards();
+  });
+});
+
+$("clearChipBtn").addEventListener("click", () => {
+  chipFilter = "";
+  $("activeChipBanner").classList.add("hidden");
+  showCards();
+});
+
+$("search").addEventListener("input", showCards);
+
+// 12. EXPORT & IMPORT JSON BACKUP
+$("exportBtn").addEventListener("click", () => {
+  if (!db) return;
+  db.transaction(["links"], "readonly").objectStore("links").getAll().onsuccess = (e) => {
+    const blob = new Blob([JSON.stringify(e.target.result, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "reflector_backup.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+});
+
+$("importFile").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file || !db) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      const records = Array.isArray(parsed) ? parsed : (parsed.resources || []);
+      const tx = db.transaction(["links"], "readwrite");
+      const store = tx.objectStore("links");
+
+      for (const item of records) {
+        const copy = { ...item };
+        delete copy.id;
+        store.add(copy);
+      }
+
+      tx.oncomplete = () => {
+        showCards();
+        e.target.value = "";
+      };
+    } catch {
+      alert("Invalid JSON backup file.");
+    }
+  };
+  reader.readAsText(file);
 });

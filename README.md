@@ -1,33 +1,60 @@
-# Resource Reflector 🪞
+# Resource Reflector (v2.0)
 
-I built this application because my browser tabs were constantly cluttered, my personal notes were scattered across different proprietary apps, and I wanted a quiet digital corner to save links without a cloud tech company logging my habits. 
+A quiet, offline-first browser notebook for scattered thoughts, links, files, and quick sketches.
 
-Resource Reflector runs completely local-first. It requires no login accounts, handles no remote servers, logs zero analytics telemetry, and stores your data safely inside your browser's own protected memory database (IndexedDB).
+Built out of personal necessity using pure HTML, CSS, Vanilla JavaScript, and IndexedDB—with zero servers, no user accounts, no cloud middlemen, and no tracking. Everything stays directly inside your browser.
 
-👉 **Live Workspace:** https://itsnubaid07.github.io/ResourceReflector/
-
-## ⚡ The System Utility: `linkharvest.py`
-To bypass browser security isolation restrictions (CORS blocks) and check link validity before saving, I wrote a dedicated command-line console tool: `linkharvest.py`.
-
-### How to use the data pipeline:
-1. Copy any destination website URL link from your browser tab to your clipboard.
-2. Open your terminal window and run the engine script: `python linkharvest.py`
-3. The script tests the host server, checks for dead error responses, pulls the page title, harvests the description metadata, and copies a clean text block payload back into your clipboard.
-4. Go to the Resource Reflector browser window tab, select the **Title** box, and hit paste (`Ctrl + V`). The built-in JavaScript lines parse the fields instantly.
-
-## Why this exists
-* **Zero Noise:** No cloud loading wheels, no pop-ups, and no upgrade premium prompts.
-* **Offline Independence:** Operates completely inside your local browser sandbox. Even if your laptop goes completely offline in a remote field, your entries are perfectly accessible. 
-* **Data Vault Control:** Features a simple backup utility so you can dump your entire database into an exportable `.json` file anytime and move it between machines.
-* **Handcrafted Style:** Built with a typewriter monospaced palette and a bold green accent theme inspired by flag heritage.
-
-## The Architecture
-Built purely out of raw, fast web standards. No heavy frameworks, no massive dependencies, and no bloated modules:
-* Semantic HTML5 Layouts
-* High-Contrast CSS3 Variables
-* Vanilla Prototypal JavaScript (ES6)
-* Python 3 Core Script (`requests`, `beautifulsoup4`, `pyperclip`)
-* Local Browser Transactional IndexedDB
+**Live App:** [itsnubaid07.github.io/ResourceReflector](https://itsnubaid07.github.io/ResourceReflector/)
 
 ---
-Handcrafted out of personal necessity by Nubaid 
+
+## What's New in v2.0
+
+* **Unified Auto-Detect Capture Zone:** Paste a link, write a thought, or drop a file into one single dotted box—the app automatically detects the format (`Link`, `Thought / Note`, or `File attachment`) without extra clicks.
+* **Browser-Native Link Cleaner:** Automatically strips tracking parameters (`?utm_*`, `fbclid`, `gclid`, `ref`, `si`, etc.) and builds clean, readable titles offline right in the browser.
+* **Touch & Stylus Sketch / Board:** Switch to `🎨 Sketch / Board` to draw quick math proofs, geometry figures, or logic diagrams using your mouse, finger, or stylus, and commit them straight to IndexedDB with inline preview and PNG download.
+* **Inline `#tags` & `[[WikiLinks]]`:** Add `#tags` or `[[Note]]` mentions inside any thought to turn them into clickable filter chips in your Saved Stream.
+* **Collapsible Saved Stream Drawer:** Keep the main screen distraction-free for capturing, and open `View Saved (N)` anytime to search, filter by type, or inspect attachments.
+* **Two-Tier Light & Dark Mode:** Switch cleanly between warm cardstock paper (`#f5f4ef`) for daylight and layered charcoal (`#121212`) for night reading.
+* **One-Line Data Vault:** Export or import your entire local IndexedDB ledger anytime as a portable `reflector_backup.json` snapshot.
+
+---
+
+## Desktop Power-User Bonus: `linkharvest.py`
+
+Everyday visitors can use Resource Reflector directly in any browser with zero setup. If you work from a desktop terminal with Python installed and want real HTML `<title>` tags, offline paragraph summaries, bulk `.txt` importing, or dead-link auditing (things browsers block due to CORS), run the included zero-dependency companion script:
+
+```bash
+python linkharvest.py
+```
+
+* **Zero `pip install` Required:** Uses only Python's built-in standard library (`urllib`, `html.parser`, `json`, `subprocess`).
+* **5 Interactive Modes:**
+  1. **Harvest Clipboard Link:** Unrolls redirects, strips tracking junk, scrapes the real page title + summary, and copies the packet back to your clipboard for `Ctrl + V`.
+  2. **Watch Clipboard Live:** Runs quietly in the background—every link you copy gets cleaned, summarized, and logged to `watch_session.json` automatically.
+  3. **Batch `.txt` → JSON:** Converts a `.txt` list of URLs into `harvested_vault.json` ready for **Import JSON**.
+  4. **Upgrade & Audit Backup JSON:** Replaces browser-guessed slug titles in an exported backup with real page titles/summaries and flags any dead `404` links.
+  5. **Export Backup → Markdown:** Converts your JSON vault into a clean, printable `study_notes.md` study sheet.
+
+---
+
+## Project Structure
+
+```text
+ResourceReflector/
+├── index.html       # Semantic layout, unified capture zone, and Saved Stream drawer
+├── style.css        # Flat monospace typewriter styling + Light/Dark theme tokens
+├── script.js        # IndexedDB store, URL sanitizer, touch canvas, and JSON vault
+└── linkharvest.py   # Zero-dependency Python CLI companion for desktop power users
+```
+
+---
+
+## Privacy Rule
+
+* **100% Local:** All notes, links, files, and sketches live inside your browser's `IndexedDB`.
+* **Zero Tracking:** No analytics, no cookies, and no external API calls.
+
+---
+
+Handcrafted out of personal necessity by [Nubaid](https://github.com/itsnubaid07/).

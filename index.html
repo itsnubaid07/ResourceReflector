@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,67 +8,119 @@
 </head>
 <body>
 
+  <!-- Header -->
   <header class="app-header">
-    <h1>Resource Reflector</h1>
-    <p class="subtitle">A quiet space for scattered thoughts, links, and files.</p>
+    <div class="brand-block">
+      <h1>Resource Reflector</h1>
+      <p class="subtitle">A quiet space for scattered thoughts, links, and files.</p>
+    </div>
+
+    <div class="header-controls">
+      <button type="button" id="themeToggleBtn" class="pill-toggle">
+        <span class="mode-light">☀ Light</span> | <span class="mode-dark">Dark ☾</span>
+      </button>
+
+      <button type="button" id="openStreamBtn" class="pill-saved">
+        View Saved (<span id="headerSavedCount">0</span>)
+      </button>
+    </div>
   </header>
 
+  <!-- Main Capture Box -->
   <main class="main-content">
-    <!-- Capture Form -->
-    <section class="form-container">
-      <h2>Commit Resource</h2>
-      <form id="resourceForm">
-        <div class="input-group">
-          <input type="text" id="title" placeholder="Resource header or paste linkharvest.py payload..." required>
-        </div>
+    <form id="resourceForm">
+      <div class="zone-caption">Unified box - drop/paste zone</div>
 
-        <div class="input-group">
-          <select id="type" required>
-            <option value="" disabled selected>Select a format</option>
-            <option value="link">🔗 Link</option>
-            <option value="note">✍️ Thought / Note</option>
-            <option value="file">📁 File attachment</option>
-          </select>
-        </div>
+      <div class="capture-grid">
+        <div id="dropZone" class="drop-zone">
+          <textarea
+            id="unifiedInput"
+            rows="5"
+            placeholder="Write a thought, paste a link, or drop a file... (use #tags to group)"
+          ></textarea>
 
-        <div class="input-group">
-          <textarea id="content" placeholder="Paste link URL or drop text contents here..." rows="3" required></textarea>
+          <!-- Sketch Pad (shows only when Sketch / Board is picked) -->
+          <div id="sketchBox" class="sketch-box hidden">
+            <canvas id="sketchCanvas" width="520" height="200"></canvas>
+            <div class="sketch-tools">
+              <div class="pen-row">
+                <button type="button" class="pen-btn active" data-color="#005a36">Green</button>
+                <button type="button" class="pen-btn" data-color="#1e1e1f">Ink</button>
+                <button type="button" class="pen-btn" data-color="#ba3c3c">Red</button>
+              </div>
+              <div class="pen-row">
+                <button type="button" id="undoSketchBtn" class="delete-btn">Undo</button>
+                <button type="button" id="clearSketchBtn" class="delete-btn">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="fileAttachmentBar" class="file-attachment-bar hidden">
+            <span id="attachedFileName"></span>
+            <button type="button" id="removeFileBtn" class="delete-btn">Remove</button>
+          </div>
+
           <input type="file" id="fileInput" class="hidden">
         </div>
 
-        <div class="input-group">
-          <input type="text" id="tags" placeholder="Tags (comma separated: coding, history, science)">
+        <div class="capture-sidebar">
+          <div class="format-pills">
+            <button type="button" class="format-pill" data-type="link">🔗 Link</button>
+            <button type="button" class="format-pill active" data-type="note">✍️ Thought / Note</button>
+            <button type="button" class="format-pill" data-type="file" id="attachFileBtn">📁 File attachment</button>
+            <button type="button" class="format-pill" data-type="sketch" id="sketchModeBtn">🎨 Sketch / Board</button>
+          </div>
+
+          <button type="submit" class="signature-btn">Commit to Storage</button>
         </div>
-
-        <button type="submit" class="signature-btn">Commit to Storage</button>
-      </form>
-    </section>
-
-    <!-- Search & Filter Workspace -->
-    <section class="search-workspace">
-      <div class="search-container">
-        <input type="text" id="search" placeholder="Filter ledger records...">
       </div>
-      
-      <!-- Resource Cards Container -->
-      <div id="resourceList" class="resource-list"></div>
-    </section>
-
-    <!-- Data Vault: Offline Backup Panel -->
-    <section class="form-container utility-panel">
-      <h2>Data Vault</h2>
-      <p class="subtitle" style="margin-bottom: 1.25rem;">Isolated local state snapshot management.</p>
-      <div class="utility-actions">
-        <button id="exportBtn" class="signature-btn minor-btn">📤 Export JSON</button>
-        <label for="importFile" class="custom-file-label">📥 Import JSON</label>
-        <input type="file" id="importFile" accept=".json" class="hidden">
-      </div>
-    </section>
+    </form>
   </main>
 
+  <!-- Footer -->
   <footer class="footer">
-    <p>Handcrafted out of personal necessity by Nubaid </p>
+    <div>
+      IndexedDB • <span id="footerSavedCount">0</span> items •
+      <button type="button" id="exportBtn" class="footer-link">Export JSON</button> |
+      <label for="importFile" class="footer-link">Import JSON</label>
+      <input type="file" id="importFile" accept=".json" class="hidden">
+      • CLI Bonus: <a href="https://github.com" target="_blank" rel="noopener" class="footer-link">linkharvest.py</a>
+    </div>
+
+    <div>Designed by Nubaid</div>
+
+    <div>
+      Handcrafted out of personal necessity by
+      <a href="https://github.com/itsnubaid07/" target="_blank" rel="noopener">Nubaid</a>
+    </div>
   </footer>
+
+  <!-- Saved Stream Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="streamDrawer" class="stream-drawer">
+    <div class="drawer-header">
+      <h2>Saved Stream</h2>
+      <button type="button" id="closeStreamBtn" class="drawer-close">✕</button>
+    </div>
+
+    <div class="drawer-toolbar">
+      <input type="search" id="search" placeholder="🔍 Search...">
+
+      <div class="type-filters">
+        <button type="button" class="filter-pill active" data-filter="all">All</button>
+        <button type="button" class="filter-pill" data-filter="link">Links</button>
+        <button type="button" class="filter-pill" data-filter="note">Notes</button>
+        <button type="button" class="filter-pill" data-filter="file">Files</button>
+      </div>
+
+      <div id="activeChipBanner" class="active-chip-banner hidden">
+        <span>Filter: <strong id="activeChipText"></strong></span>
+        <button type="button" id="clearChipBtn" class="delete-btn">Clear</button>
+      </div>
+    </div>
+
+    <div id="resourceList" class="resource-list"></div>
+  </aside>
 
   <script src="script.js"></script>
 </body>
