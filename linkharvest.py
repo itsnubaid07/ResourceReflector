@@ -1,3 +1,13 @@
+"""
+linkharvest.py — Zero-dependency desktop companion for Resource Reflector.
+Runs on built-in Python only (no pip install). Features:
+  1. Harvest & clean a clipboard URL (unrolls redirects, strips trackers, grabs title + summary)
+  2. Live clipboard watcher (auto-logs harvested links to watch_session.json)
+  3. Batch-convert a .txt list of URLs into harvested_vault.json for Import JSON
+  4. Upgrade browser-guessed link titles & audit backup JSON for dead (404) links
+  5. Export backup JSON into a printable study_notes.md study sheet
+"""
+
 import sys, os, json, time, subprocess
 import urllib.request, urllib.parse
 from html.parser import HTMLParser
