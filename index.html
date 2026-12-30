@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Resource Reflector</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#005a36">
 </head>
 <body>
 
@@ -16,8 +18,8 @@
     </div>
 
     <div class="header-controls">
-      <button type="button" id="themeToggleBtn" class="pill-toggle">
-        <span class="mode-light">☀ Light</span> | <span class="mode-dark">Dark ☾</span>
+      <button type="button" id="themeToggleBtn" class="pill-toggle" aria-label="Switch theme">
+        <span class="mode-light">☀ Light</span> | <span class="mode-cream">Cream</span> | <span class="mode-dark">Dark ☾</span>
       </button>
 
       <button type="button" id="openStreamBtn" class="pill-saved">
@@ -84,7 +86,7 @@
       <button type="button" id="exportBtn" class="footer-link">Export JSON</button> |
       <label for="importFile" class="footer-link">Import JSON</label>
       <input type="file" id="importFile" accept=".json" class="hidden">
-      • CLI Bonus: <a href="https://github.com" target="_blank" rel="noopener" class="footer-link">linkharvest.py</a>
+      • CLI Bonus: <a href="https://github.com/itsnubaid07/ResourceReflector/blob/main/linkharvest.py" target="_blank" rel="noopener" class="footer-link">linkharvest.py</a>
     </div>
 
     <div>Designed by Nubaid</div>

@@ -1,0 +1,18 @@
+{
+  "name": "Resource Reflector",
+  "short_name": "Reflector",
+  "description": "A quiet, offline-first browser notebook for thoughts, links, files, and touch sketches.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f0dc",
+  "theme_color": "#005a36",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -21,12 +21,15 @@ req.onsuccess = (e) => {
   showCards();
 };
 
-// 2. LIGHT / DARK MODE TOGGLE
-const savedTheme = localStorage.getItem("rr_theme") || "light";
+// 2. LIGHT / CREAM / DARK MODE TOGGLE
+const themes = ["light", "cream", "dark"];
+const rawSaved = localStorage.getItem("rr_theme");
+const savedTheme = themes.includes(rawSaved) ? rawSaved : "light";
 document.documentElement.setAttribute("data-theme", savedTheme);
 
 $("themeToggleBtn").addEventListener("click", () => {
-  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  const current = document.documentElement.getAttribute("data-theme") || "light";
+  const next = themes[(themes.indexOf(current) + 1) % themes.length];
   document.documentElement.setAttribute("data-theme", next);
   localStorage.setItem("rr_theme", next);
 });
@@ -355,7 +358,7 @@ function showCards() {
 }
 
 function escapeHTML(str) {
-  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "'" };
   return String(str).replace(/[&<>"']/g, (m) => map[m]);
 }
 
@@ -444,3 +447,8 @@ $("importFile").addEventListener("change", (e) => {
   };
   reader.readAsText(file);
 });
+
+// 13. REGISTER OFFLINE SERVICE WORKER
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+}

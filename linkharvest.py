@@ -63,10 +63,6 @@ def set_clip(text):
     except Exception:
         pass
 
-
-
-
-
 # 3. CLEAN URL & FETCH REAL PAGE
 def clean_url(raw):
     p = urllib.parse.urlsplit(raw.strip())
@@ -104,42 +100,49 @@ def harvest_clip():
 def watch_clip():
     print(f"\n{C_BLUE}>> Watching clipboard... (Ctrl+C to stop){C_RESET}\n")
     last = get_clip()
+    session = []
     try:
         while True:
             now = get_clip()
             if now and now != last and now.startswith(("http://", "https://")) and "\n" not in now:
                 try:
-                    u, title, summary, _ = fetch_link(now)
+                    u, title, summary, tag = fetch_link(now)
                     last = f"Title: {title}\nURL: {u}\nSummary: {summary}"
                     set_clip(last)
-                    print(f"{C_GREEN}[+] Ready:{C_RESET} {title}")
+                    session.append({"title": title, "type": "link", "content": f"{u}\n\n[Summary: {summary}]", "tags": f"{tag}, #watched"})
+                    with open("watch_session.json", "w", encoding="utf-8") as f:
+                        json.dump(session, f, indent=2, ensure_ascii=False)
+                    print(f"{C_GREEN}[+] Ready & logged:{C_RESET} {title}")
                 except Exception as e:
                     last = now
                     print(f"{C_RED}[!] Error:{C_RESET} {e}")
             time.sleep(1.2)
     except KeyboardInterrupt:
-        print(f"\n{C_BLUE}>> Stopped.{C_RESET}\n")
+        print(f"\n{C_BLUE}>> Stopped. Logged {len(session)} links to watch_session.json.{C_RESET}\n")
 
 def batch_txt():
     path = input("Path to .txt URLs file: ").strip()
     if not os.path.isfile(path): return print(f"{C_RED}[!] File not found.{C_RESET}\n")
     items = []
-    for line in open(path, encoding="utf-8"):
-        u = line.strip()
-        if not u.startswith(("http://", "https://")): continue
-        try:
-            cu, title, summary, tag = fetch_link(u)
-            items.append({"title": title, "type": "link", "content": f"{cu}\n\n[Summary: {summary}]", "tags": f"{tag}, #harvested"})
-            print(f"{C_GREEN}[+]{C_RESET} {title}")
-        except Exception as e:
-            print(f"{C_RED}[!] Skipped {u}: {e}{C_RESET}")
-    json.dump(items, open("harvested_vault.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            u = line.strip()
+            if not u.startswith(("http://", "https://")): continue
+            try:
+                cu, title, summary, tag = fetch_link(u)
+                items.append({"title": title, "type": "link", "content": f"{cu}\n\n[Summary: {summary}]", "tags": f"{tag}, #harvested"})
+                print(f"{C_GREEN}[+]{C_RESET} {title}")
+            except Exception as e:
+                print(f"{C_RED}[!] Skipped {u}: {e}{C_RESET}")
+    with open("harvested_vault.json", "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2, ensure_ascii=False)
     print(f"\n{C_GREEN}[++] Saved {len(items)} links to harvested_vault.json{C_RESET}\n")
 
 def audit_backup():
     path = input("Backup JSON (default: reflector_backup.json): ").strip() or "reflector_backup.json"
     if not os.path.isfile(path): return print(f"{C_RED}[!] File not found.{C_RESET}\n")
-    records = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as f:
+        records = json.load(f)
     up = dead = 0
     for item in records:
         if (item.get("type") or "").lower() != "link": continue
@@ -157,19 +160,22 @@ def audit_backup():
         except Exception:
             dead += 1
             print(f"{C_RED}[DEAD]{C_RESET} {raw_u}")
-    json.dump(records, open("upgraded_backup.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    with open("upgraded_backup.json", "w", encoding="utf-8") as f:
+        json.dump(records, f, indent=2, ensure_ascii=False)
     print(f"\n{C_GREEN}[++] Upgraded {up}, dead {dead} -> saved upgraded_backup.json{C_RESET}\n")
 
 def export_md():
     path = input("Backup JSON (default: reflector_backup.json): ").strip() or "reflector_backup.json"
     if not os.path.isfile(path): return print(f"{C_RED}[!] File not found.{C_RESET}\n")
-    records = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as f:
+        records = json.load(f)
     out = ["# Resource Reflector — Study Notes\n"]
     for i, item in enumerate(records, 1):
         out.append(f"## {i}. {item.get('title', 'Untitled')} `[{item.get('type', 'note').upper()}]`")
         if item.get("tags"): out.append(f"**Tags:** {item['tags']}\n")
         out.append(f"{item.get('content', '')}\n\n---\n")
-    open("study_notes.md", "w", encoding="utf-8").write("\n".join(out))
+    with open("study_notes.md", "w", encoding="utf-8") as f:
+        f.write("\n".join(out))
     print(f"\n{C_GREEN}[++] Exported {len(records)} items to study_notes.md{C_RESET}\n")
 
 # 5. MENU

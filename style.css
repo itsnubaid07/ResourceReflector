@@ -1,13 +1,27 @@
 /* Nubaid's Theme Colors */
 :root {
-  --paper: #f5f4ef;
-  --box: #f5f5f0;
-  --card: #ffffff;
+  --paper: #f6f0dc;
+  --box: #efe8ce;
+  --card: #fcf9ef;
   --ink: #1e1e1f;
   --gray: #686661;
   --green: #005a36;
   --dark-green: #004225;
   --tag-bg: #e1ede6;
+  --red: #ba3c3c;
+  --line: #1e1e1f;
+  --shadow: #1e1e1f;
+}
+
+[data-theme="cream"] {
+  --paper: #f3e9c8;
+  --box: #ebe0bb;
+  --card: #faf5e4;
+  --ink: #1e1e1f;
+  --gray: #66635c;
+  --green: #005a36;
+  --dark-green: #004225;
+  --tag-bg: #dfece3;
   --red: #ba3c3c;
   --line: #1e1e1f;
   --shadow: #1e1e1f;
@@ -92,6 +106,7 @@ h1 {
 }
 
 [data-theme="light"] .mode-light,
+[data-theme="cream"] .mode-cream,
 [data-theme="dark"] .mode-dark {
   color: var(--green);
   font-weight: bold;
